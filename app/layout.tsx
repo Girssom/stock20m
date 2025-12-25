@@ -1,11 +1,4 @@
 import type { Metadata } from "next";
-import { Noto_Sans_SC } from "next/font/google";
-
-// 使用Noto Sans SC字体，更好地支持中文
-const notoSansSC = Noto_Sans_SC({
-  subsets: ["latin", "chinese-simplified"],
-  weight: ["300", "400", "500", "600", "700"],
-});
 
 export const metadata: Metadata = {
   title: "A股舆情风控控制台",
@@ -23,7 +16,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="zh-CN">
-      <body className={`${notoSansSC.className} antialiased bg-gray-50`}>
+      <body className="font-sans antialiased bg-gray-50">
         {/* 全局导航栏 */}
         <nav className="bg-white border-b border-gray-200 sticky top-0 z-10 shadow-sm">
           <div className="container mx-auto px-4">

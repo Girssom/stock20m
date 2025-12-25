@@ -1,15 +1,18 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { RefreshCw, AlertTriangle, CheckCircle, Clock, TrendingUp, TrendingDown, Minus } from 'lucide-react';
+import { RefreshCw, AlertTriangle, CheckCircle, Clock, TrendingUp, TrendingDown, Minus, Search, X } from 'lucide-react';
 import { DatabaseNews } from '../types';
 
 export default function Home() {
   const [newsList, setNewsList] = useState<DatabaseNews[]>([]);
+  const [filteredNews, setFilteredNews] = useState<DatabaseNews[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [highRiskCount, setHighRiskCount] = useState(0);
   const [systemStatus, setSystemStatus] = useState<'ok' | 'warning' | 'error'>('ok');
+  const [searchKeyword, setSearchKeyword] = useState('');
+  const [isSearching, setIsSearching] = useState(false);
 
   // 获取最新新闻数据
   const fetchNews = async () => {
@@ -19,6 +22,7 @@ export default function Home() {
       const data = await response.json();
       if (data.success) {
         setNewsList(data.data);
+        setFilteredNews(data.data);
         // 计算高风险新闻数量
         const highRisk = data.data.filter((news: DatabaseNews) => news.score < 40).length;
         setHighRiskCount(highRisk);
@@ -30,6 +34,41 @@ export default function Home() {
     } finally {
       setLoading(false);
     }
+  };
+
+  // 搜索新闻
+  const handleSearch = () => {
+    if (!searchKeyword.trim()) {
+      setFilteredNews(newsList);
+      setIsSearching(false);
+      return;
+    }
+
+    setIsSearching(true);
+    const keyword = searchKeyword.toLowerCase();
+    const filtered = newsList.filter(news => 
+      news.title.toLowerCase().includes(keyword) ||
+      (news.content && news.content.toLowerCase().includes(keyword))
+    );
+    setFilteredNews(filtered);
+  };
+
+  // 清除搜索
+  const handleClearSearch = () => {
+    setSearchKeyword('');
+    setFilteredNews(newsList);
+    setIsSearching(false);
+  };
+
+  // 处理搜索输入
+  const handleSearchInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchKeyword(e.target.value);
+  };
+
+  // 处理搜索提交
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    handleSearch();
   };
 
   // 手动刷新数据
@@ -142,16 +181,52 @@ export default function Home() {
         </div>
 
         {/* 操作栏 */}
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-xl font-semibold text-gray-900">最新舆情</h2>
-          <button
-            onClick={handleRefresh}
-            disabled={refreshing}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-blue-400 transition-colors"
-          >
-            <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
-            手动刷新
-          </button>
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+          <div>
+            <h2 className="text-xl font-semibold text-gray-900">最新舆情</h2>
+            {isSearching && (
+              <p className="text-sm text-gray-500 mt-1">
+                搜索结果: {filteredNews.length} 条
+              </p>
+            )}
+          </div>
+          <div className="flex items-center gap-3 w-full md:w-auto">
+            <form onSubmit={handleSearchSubmit} className="flex items-center gap-0 flex-1">
+              <div className="relative flex-1">
+                <input
+                  type="text"
+                  placeholder="搜索关键词..."
+                  value={searchKeyword}
+                  onChange={handleSearchInputChange}
+                  className="w-full px-4 py-2 pl-10 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+                <Search className="absolute left-3 top-2.5 w-5 h-5 text-gray-400" />
+              </div>
+              {searchKeyword && (
+                <button
+                  type="button"
+                  onClick={handleClearSearch}
+                  className="p-2 text-gray-400 hover:text-gray-600 transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              )}
+              <button
+                type="submit"
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+              >
+                搜索
+              </button>
+            </form>
+            <button
+              onClick={handleRefresh}
+              disabled={refreshing}
+              className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-blue-400 transition-colors"
+            >
+              <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+              手动刷新
+            </button>
+          </div>
         </div>
 
         {/* 舆情流 */}
@@ -161,19 +236,33 @@ export default function Home() {
               <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-4"></div>
               <p className="text-gray-600">加载中...</p>
             </div>
-          ) : newsList.length === 0 ? (
+          ) : filteredNews.length === 0 ? (
             <div className="p-8 text-center">
-              <p className="text-gray-600">暂无舆情数据</p>
-              <button
-                onClick={handleRefresh}
-                className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-              >
-                手动获取数据
-              </button>
+              {isSearching ? (
+                <>
+                  <p className="text-gray-600">未找到匹配的舆情数据</p>
+                  <button
+                    onClick={handleClearSearch}
+                    className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                  >
+                    清除搜索
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="text-gray-600">暂无舆情数据</p>
+                  <button
+                    onClick={handleRefresh}
+                    className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                  >
+                    手动获取数据
+                  </button>
+                </>
+              )}
             </div>
           ) : (
             <ul className="divide-y divide-gray-200">
-              {newsList.map((news) => (
+              {filteredNews.map((news) => (
                 <li key={news.id} className="p-4 hover:bg-gray-50 transition-colors">
                   <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
                     <div className="flex-1">
